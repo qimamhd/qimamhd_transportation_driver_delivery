@@ -17,7 +17,7 @@
                 <form string="طلبات تطبيق السائقين">
 
                     <header>
-                        <button name="action_mark_done" string="إكمال السائق" type="object" class="oe_highlight" attrs="{'invisible':[('state','!=','draft')]}"/>
+                        <button name="action_mark_done" string="إكمال السائق" type="object" class="oe_highlight" groups="qimamhd_transportation_driver_delivery.group_driver_request_reviewer" attrs="{'invisible':[('state','!=','draft')]}"/>
 
                         <button name="action_start_review" string="بدء المراجعة" type="object" class="oe_highlight" groups="qimamhd_transportation_driver_delivery.group_driver_request_reviewer" attrs="{'invisible':[('state','not in',['draft','done'])]}"/>
 

@@ -406,6 +406,18 @@ class StoreDriverRequestBatch(models.Model):
                     _('السنة غير صحيحة.')
                 )
 
+    def _check_reviewer(self):
+        """Server-side guard for review buttons (managers inherit reviewer).
+        Internal calls under sudo (e.g. the app's period close) are allowed."""
+        if self.env.su:
+            return
+        if not self.env.user.has_group(
+            'qimamhd_transportation_driver_delivery.group_driver_request_reviewer'
+        ):
+            raise AccessError(
+                _('ليس لديك صلاحية مراجعة طلبات تطبيق السائقين لتنفيذ هذه العملية.')
+            )
+
     def _check_manager(self):
         if not self.env.user.has_group(
             'qimamhd_transportation_driver_delivery.group_driver_request_manager'
@@ -498,6 +510,7 @@ class StoreDriverRequestBatch(models.Model):
             ))
 
     def action_mark_done(self):
+        self._check_reviewer()
         for rec in self:
             if rec.state != 'draft':
                 raise ValidationError(
@@ -510,6 +523,7 @@ class StoreDriverRequestBatch(models.Model):
             rec.write({'state': 'done'})
 
     def action_start_review(self):
+        self._check_reviewer()
         for rec in self:
             if rec.state not in ('draft', 'done'):
                 raise ValidationError(
@@ -534,6 +548,7 @@ class StoreDriverRequestBatch(models.Model):
         the existing manager exception workflow. A line that was already
         accepted exceptionally is left untouched and never blocks this action.
         """
+        self._check_reviewer()
         for rec in self:
             if rec.state != 'review':
                 raise ValidationError(
@@ -549,6 +564,7 @@ class StoreDriverRequestBatch(models.Model):
         return True
 
     def action_approve(self):
+        self._check_reviewer()
         for rec in self:
             if rec.state != 'review':
                 raise ValidationError(
