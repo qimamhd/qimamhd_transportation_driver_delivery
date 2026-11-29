@@ -7,6 +7,7 @@ from odoo.http import request
 
 from .common import (
     authenticate_driver,
+    check_app_build,
     require_signed_device_request,
     error,
     exception_message,
@@ -98,6 +99,10 @@ class DriverAppAuthAPI(http.Controller):
                 'بيانات الدخول غير صحيحة.',
                 status=401,
             )
+
+        build_error = check_app_build(driver.company_id)
+        if build_error:
+            return build_error
 
         # Authenticate the device before any binding side effect. Otherwise a
         # failed proof can bind an unapproved ID and lock out the real device.
@@ -394,6 +399,10 @@ class DriverAppAuthAPI(http.Controller):
                 'الدخول بالبصمة غير مسموح لهذا الحساب.',
                 status=403,
             )
+
+        build_error = check_app_build(driver.company_id)
+        if build_error:
+            return build_error
 
         if driver.company_id and driver.company_id.driver_app_single_device:
             if not driver.app_device_id:

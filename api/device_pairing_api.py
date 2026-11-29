@@ -33,7 +33,7 @@ except ImportError:
 from odoo import http, fields
 from odoo.http import request
 
-from .common import error, ok, read_json_body, request_payload_too_large
+from .common import check_app_build, error, ok, read_json_body, request_payload_too_large
 from ..models.device_approval import PAIRING_REQUEST_TTL
 
 _NONCE_RE = r'^[A-Za-z0-9_-]{32,128}$'
@@ -106,6 +106,9 @@ class DriverDevicePairingAPI(http.Controller):
             str(data.get('identification_id') or '').strip(), data.get('password'))
         if response:
             return response
+        build_error = check_app_build(driver.company_id)
+        if build_error:
+            return build_error
         company = driver.company_id
         if not company or not company.driver_app_device_pairing_v2:
             return error('PAIRING_DISABLED', 'تفعيل الجهاز برمز المطابقة غير مفعّل لهذه الشركة.', status=403)

@@ -189,6 +189,34 @@ def require_signed_device_request(driver, bearer='', candidate_device_id=None):
     return None
 
 
+APP_BUILD_HEADER = 'X-Qimam-App-Build'
+
+
+def check_app_build(company):
+    """Reject app builds older than the company's minimum (0 = disabled).
+
+    Apps that do not send the build header predate this check and are
+    treated as outdated once a minimum is set.
+    """
+    company = company.sudo() if company else company
+    min_build = int(company.driver_app_min_build or 0) if company else 0
+    if min_build <= 0:
+        return None
+    raw = (request.httprequest.headers.get(APP_BUILD_HEADER) or '').strip()
+    build = int(raw) if raw.isdigit() and len(raw) <= 9 else 0
+    if build >= min_build:
+        return None
+    return error(
+        'UPDATE_REQUIRED',
+        'يلزم تحديث تطبيق السائق إلى أحدث إصدار للمتابعة.',
+        status=426,
+        details={
+            'min_build': min_build,
+            'update_url': company.driver_app_update_url or '',
+        },
+    )
+
+
 def authenticate_driver():
     token = bearer_token()
     if not token:
@@ -213,6 +241,9 @@ def authenticate_driver():
         )
 
     driver = session.employee_id.sudo()
+    build_error = check_app_build(driver.company_id)
+    if build_error:
+        return None, build_error
     proof_error = require_signed_device_request(driver, token)
     if proof_error:
         return None, proof_error
