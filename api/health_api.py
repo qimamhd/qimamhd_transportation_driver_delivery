@@ -27,7 +27,7 @@ class DriverAppHealthAPI(http.Controller):
     )
     def branding(self, **kwargs):
         # Presentation-only endpoint used before login. It deliberately exposes
-        # only the configured company display name/logo; no database, version,
+        # only the configured company display name/logo/colours; no database, version,
         # users, branches, IDs, or deployment details are returned.
         company = request.env['res.company'].sudo().search([], order='id', limit=1)
         logo_base64 = False
@@ -49,5 +49,8 @@ class DriverAppHealthAPI(http.Controller):
         return ok({
             'company_name': company.name if company else False,
             'logo_base64': logo_base64,
+            # Optional #RRGGBB colours; False means "use the app defaults".
+            'primary_color': company._driver_app_color('driver_app_primary_color') if company else False,
+            'accent_color': company._driver_app_color('driver_app_accent_color') if company else False,
         })
 

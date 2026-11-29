@@ -32,6 +32,10 @@
                             <field name="driver_app_min_build"/>
                             <field name="driver_app_update_url" widget="url"/>
                         </group>
+                        <group string="هوية التطبيق" col="2">
+                            <field name="driver_app_primary_color" widget="color" placeholder="#A67300"/>
+                            <field name="driver_app_accent_color" widget="color" placeholder="#FFC600"/>
+                        </group>
                     </group>
                     <separator string="الإعداد الافتراضي الموصى به"/>
                     <div class="alert alert-info" role="alert">

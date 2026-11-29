@@ -1,11 +1,15 @@
 # -*- coding: utf-8 -*-
 
+import re
 from datetime import datetime
 
 import pytz
 
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
+
+
+_HEX_COLOR = re.compile(r'^#[0-9A-Fa-f]{6}$')
 
 
 class ResCompany(models.Model):
@@ -84,6 +88,15 @@ class ResCompany(models.Model):
         help='الرابط الذي يفتحه زر «تحديث التطبيق» (صفحة المتجر أو رابط تحميل APK).',
     )
 
+    driver_app_primary_color = fields.Char(
+        string='اللون الأساسي للتطبيق',
+        help='لون الهيدر والأزرار في تطبيق السائق بصيغة #RRGGBB. يحسب التطبيق باقي الدرجات تلقائيًا. اتركه فارغًا لاستخدام ألوان التطبيق الافتراضية.',
+    )
+    driver_app_accent_color = fields.Char(
+        string='لون التمييز للتطبيق',
+        help='اختياري: لون العناصر المميزة بصيغة #RRGGBB. إذا ترك فارغًا يحسبه التطبيق من اللون الأساسي.',
+    )
+
     driver_app_single_device = fields.Boolean(
         string='تقييد السائق بجهاز واحد',
         default=False,
@@ -126,6 +139,18 @@ class ResCompany(models.Model):
             if (company.driver_app_inactivity_lock_enabled and
                     company.driver_app_inactivity_timeout_minutes <= 0):
                 raise ValidationError('مدة عدم النشاط قبل قفل التطبيق يجب أن تكون أكبر من صفر دقيقة.')
+
+    @api.constrains('driver_app_primary_color', 'driver_app_accent_color')
+    def _check_driver_app_colors(self):
+        for company in self:
+            for value in (company.driver_app_primary_color, company.driver_app_accent_color):
+                if value and not _HEX_COLOR.match(value.strip()):
+                    raise ValidationError('لون التطبيق يجب أن يكون بصيغة #RRGGBB مثل #A67300.')
+
+    def _driver_app_color(self, field_name):
+        self.ensure_one()
+        value = (self[field_name] or '').strip()
+        return value.upper() if _HEX_COLOR.match(value) else False
 
     def _driver_app_timezone(self):
         self.ensure_one()
