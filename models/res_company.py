@@ -88,6 +88,11 @@ class ResCompany(models.Model):
         help='الرابط الذي يفتحه زر «تحديث التطبيق» (صفحة المتجر أو رابط تحميل APK).',
     )
 
+    driver_app_session_days = fields.Integer(
+        string='مدة جلسة التطبيق (أيام)', default=30,
+        help='عدد الأيام التي يبقى فيها السائق مسجلًا في التطبيق بدون استخدام. تتجدد المدة تلقائيًا كلما استخدم السائق التطبيق، فلا يطلب منه تسجيل الدخول إلا إذا لم يفتح التطبيق طوال هذه المدة. من 1 إلى 90 يومًا.',
+    )
+
     driver_app_primary_color = fields.Char(
         string='اللون الأساسي للتطبيق',
         help='لون الهيدر والأزرار في تطبيق السائق بصيغة #RRGGBB. يحسب التطبيق باقي الدرجات تلقائيًا. اتركه فارغًا لاستخدام ألوان التطبيق الافتراضية.',
@@ -139,6 +144,12 @@ class ResCompany(models.Model):
             if (company.driver_app_inactivity_lock_enabled and
                     company.driver_app_inactivity_timeout_minutes <= 0):
                 raise ValidationError('مدة عدم النشاط قبل قفل التطبيق يجب أن تكون أكبر من صفر دقيقة.')
+
+    @api.constrains('driver_app_session_days')
+    def _check_driver_app_session_days(self):
+        for company in self:
+            if not 1 <= company.driver_app_session_days <= 90:
+                raise ValidationError('مدة جلسة التطبيق يجب أن تكون من 1 إلى 90 يومًا.')
 
     @api.constrains('driver_app_primary_color', 'driver_app_accent_color')
     def _check_driver_app_colors(self):

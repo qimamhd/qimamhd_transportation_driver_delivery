@@ -277,7 +277,7 @@ def authenticate_driver():
                 status=403,
             )
 
-    session.sudo().write({'last_used_at': datetime.utcnow()})
+    session.sudo().touch()
     return (driver, session), None
 
 

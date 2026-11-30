@@ -29,6 +29,7 @@
                         <group string="أمان التطبيق" col="2">
                             <field name="driver_app_inactivity_lock_enabled"/>
                             <field name="driver_app_inactivity_timeout_minutes" attrs="{'invisible': [('driver_app_inactivity_lock_enabled', '=', False)], 'required': [('driver_app_inactivity_lock_enabled', '=', True)]}"/>
+                            <field name="driver_app_session_days"/>
                             <field name="driver_app_min_build"/>
                             <field name="driver_app_update_url" widget="url"/>
                         </group>
