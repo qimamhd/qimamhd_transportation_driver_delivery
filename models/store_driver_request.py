@@ -1374,6 +1374,7 @@ class StoreDriverRequestLine(models.Model):
     def action_delete_trip_sheet_attachment(self):
         """Remove only the trip-sheet attachment; keep all delivery/review data untouched."""
         self.ensure_one()
+        self._check_reviewer_access()
         if self.trip_sheet_image:
             self.write({
                 'trip_sheet_image': False,

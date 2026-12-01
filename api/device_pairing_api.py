@@ -78,6 +78,9 @@ class DriverDevicePairingAPI(http.Controller):
         driver = drivers[0]
         now = fields.Datetime.now()
         if driver.app_locked_until and driver.app_locked_until > now:
+            # Same rule as /login: the lock is shown only with the right password.
+            if not driver.verify_app_password(password):
+                return None, error('INVALID_CREDENTIALS', 'بيانات الدخول غير صحيحة.', status=401)
             return None, error('LOGIN_LOCKED', 'تم إيقاف محاولات الدخول مؤقتًا. حاول لاحقًا.', status=423)
         if not driver.verify_app_password(password):
             failed = (driver.app_failed_attempts or 0) + 1

@@ -74,6 +74,15 @@ class DriverAppAuthAPI(http.Controller):
         driver = drivers[0]
         now = fields.Datetime.now()
         if driver.app_locked_until and driver.app_locked_until > now:
+            # Reveal the lock only to someone who knows the password; a wrong
+            # password gets the generic answer, so the lock never confirms that
+            # an identity exists. Attempts are not counted while locked.
+            if not driver.verify_app_password(password):
+                return error(
+                    'INVALID_CREDENTIALS',
+                    'بيانات الدخول غير صحيحة.',
+                    status=401,
+                )
             return error(
                 'LOGIN_LOCKED',
                 'تم إيقاف محاولات الدخول مؤقتًا. حاول لاحقًا.',
