@@ -238,7 +238,7 @@ class ResCompany(models.Model):
                 lambda b: (b.year, int(b.month_name)) < current_key
             )
             if stale_batches:
-                stale_batches.write({'state': 'done'})
+                stale_batches.with_context(driver_delivery_workflow_write=True).write({'state': 'done'})
         return True
 
     @api.model

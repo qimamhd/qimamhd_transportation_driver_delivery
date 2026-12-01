@@ -426,8 +426,46 @@ class StoreDriverRequestBatch(models.Model):
                 _('ليس لديك صلاحية مدير طلبات تطبيق السائقين لتنفيذ هذه العملية.')
             )
 
+    # Workflow fields: only the module's buttons/cron/API (or a manager) may
+    # write them. A reviewer editing the form or calling write() directly
+    # cannot skip the review steps.
+    _WORKFLOW_FIELDS = {'state', 'settlement_id', 'app_manual_reopened'}
+
+    def _workflow_write_allowed(self):
+        return bool(
+            self.env.su
+            or self.env.context.get('driver_delivery_workflow_write')
+            or self.env.user.has_group(
+                'qimamhd_transportation_driver_delivery.group_driver_request_manager'
+            )
+        )
+
+    def write(self, vals):
+        if not self._workflow_write_allowed():
+            if self._WORKFLOW_FIELDS.intersection(vals.keys()):
+                raise AccessError(
+                    _('حالة الملف وربط التسوية تتغير فقط من أزرار سير العمل.')
+                )
+            if 'driver_id' in vals:
+                for rec in self:
+                    if rec.driver_id.id == vals['driver_id']:
+                        continue
+                    if rec.state != 'draft' or rec.request_lines:
+                        raise AccessError(
+                            _('لا يمكن تغيير السائق بعد إضافة توصيلات أو بدء سير العمل.')
+                        )
+        return super(StoreDriverRequestBatch, self).write(vals)
+
     @api.model
     def create(self, vals):
+        if not self._workflow_write_allowed() and (
+            vals.get('state', 'draft') != 'draft'
+            or vals.get('settlement_id')
+            or vals.get('app_manual_reopened')
+        ):
+            raise AccessError(
+                _('حالة الملف وربط التسوية تتغير فقط من أزرار سير العمل.')
+            )
         if vals.get('name', '/') == '/':
             vals['name'] = self.env['ir.sequence'].next_by_code(
                 'trnsp.store.driver.request.batch'
@@ -511,6 +549,7 @@ class StoreDriverRequestBatch(models.Model):
 
     def action_mark_done(self):
         self._check_reviewer()
+        self = self.with_context(driver_delivery_workflow_write=True)
         for rec in self:
             if rec.state != 'draft':
                 raise ValidationError(
@@ -524,6 +563,7 @@ class StoreDriverRequestBatch(models.Model):
 
     def action_start_review(self):
         self._check_reviewer()
+        self = self.with_context(driver_delivery_workflow_write=True)
         for rec in self:
             if rec.state not in ('draft', 'done'):
                 raise ValidationError(
@@ -565,6 +605,7 @@ class StoreDriverRequestBatch(models.Model):
 
     def action_approve(self):
         self._check_reviewer()
+        self = self.with_context(driver_delivery_workflow_write=True)
         for rec in self:
             if rec.state != 'review':
                 raise ValidationError(
@@ -641,6 +682,7 @@ class StoreDriverRequestBatch(models.Model):
     def action_transfer_to_settlement(self):
         """Create one dedicated legacy settlement in DRAFT for this app batch."""
         self._check_manager()
+        self = self.with_context(driver_delivery_workflow_write=True)
         Settlement = self.env['trnsp.store.drivers.requests']
         SettlementLine = self.env['trnsp.store.drivers.requests.lines']
 
@@ -897,6 +939,7 @@ class StoreDriverRequestBatch(models.Model):
     def action_rollback_transfer(self):
         """Delete the generated DRAFT settlement and return the batch to approved."""
         self._check_manager()
+        self = self.with_context(driver_delivery_workflow_write=True)
         for rec in self:
             if rec.state != 'transferred':
                 raise ValidationError(
@@ -929,6 +972,7 @@ class StoreDriverRequestBatch(models.Model):
 
     def action_reopen(self):
         self._check_manager()
+        self = self.with_context(driver_delivery_workflow_write=True)
         for rec in self:
             if rec.state not in ('done', 'review', 'approved', 'rejected', 'cancel'):
                 raise ValidationError(
@@ -960,6 +1004,7 @@ class StoreDriverRequestBatch(models.Model):
 
     def action_cancel(self):
         self._check_manager()
+        self = self.with_context(driver_delivery_workflow_write=True)
         for rec in self:
             if rec.state == 'transferred':
                 raise ValidationError(
@@ -1696,7 +1741,7 @@ class StoreDriverRequestLine(models.Model):
             rec.manual_destination_pricing_line_id = candidate
 
     def _inverse_manual_destination_pricing_line_id(self):
-        for rec in self:
+        for rec in self.with_context(driver_delivery_workflow_write=True):
             line = rec.manual_destination_pricing_line_id
             if line:
                 rec.destination_path_id = line.destination_path_id
@@ -1790,7 +1835,7 @@ class StoreDriverRequestLine(models.Model):
             rec._calculate_gps()
 
     def _load_destination_gps(self):
-        for rec in self:
+        for rec in self.with_context(driver_delivery_workflow_write=True):
             rec.pricing_line_id = False
             rec.destination_latitude = 0.0
             rec.destination_longitude = 0.0
@@ -1829,7 +1874,7 @@ class StoreDriverRequestLine(models.Model):
             rec._calculate_gps()
 
     def _calculate_gps(self):
-        for rec in self:
+        for rec in self.with_context(driver_delivery_workflow_write=True):
             rec.gps_distance = 0.0
             rec.gps_valid = False
 
@@ -1986,6 +2031,10 @@ class StoreDriverRequestLine(models.Model):
 
     @api.model
     def create(self, vals):
+        if not self._line_system_write_allowed() and (
+            vals.get('transferred') or vals.get('settlement_id') or vals.get('settlement_line_id')
+        ):
+            raise AccessError(_('ربط التوصيلة بالتسوية يتم فقط من زر التحويل.'))
         if vals.get('entry_source') not in ('app', 'manual'):
             vals['entry_source'] = 'manual'
         if vals.get('request_time'):
@@ -2037,6 +2086,23 @@ class StoreDriverRequestLine(models.Model):
         rec._calculate_gps()
         return rec
 
+    # Computed by the module (GPS check, pricing, settlement transfer); never
+    # typed by a reviewer.
+    _SYSTEM_LINE_FIELDS = {
+        'gps_valid', 'gps_distance', 'allowed_radius',
+        'destination_latitude', 'destination_longitude', 'pricing_line_id',
+        'transferred', 'settlement_id', 'settlement_line_id',
+    }
+
+    def _line_system_write_allowed(self):
+        return bool(
+            self.env.su
+            or self.env.context.get('driver_delivery_workflow_write')
+            or self.env.user.has_group(
+                'qimamhd_transportation_driver_delivery.group_driver_request_manager'
+            )
+        )
+
     def write(self, vals):
         if vals.get('request_time'):
             vals['request_time'] = self._normalize_request_time_value(vals['request_time'])
@@ -2054,6 +2120,14 @@ class StoreDriverRequestLine(models.Model):
 
         if 'entry_source' in vals:
             raise ValidationError(_('لا يمكن تعديل مصدر التوصيلة.'))
+
+        if (
+            self._SYSTEM_LINE_FIELDS.intersection(vals.keys())
+            and not self._line_system_write_allowed()
+        ):
+            raise AccessError(
+                _('نتيجة GPS والتسعيرة وربط التسوية تُحسب من النظام ولا تُعدّل يدويًا.')
+            )
 
         trip_sheet_before = {}
         if 'trip_sheet_image' in vals:
