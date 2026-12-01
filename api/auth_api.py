@@ -115,7 +115,7 @@ class DriverAppAuthAPI(http.Controller):
 
         # Authenticate the device before any binding side effect. Otherwise a
         # failed proof can bind an unapproved ID and lock out the real device.
-        if driver.company_id and driver.company_id.driver_app_single_device:
+        if driver._single_device_policy_enabled():
             if not device_id or len(device_id) > 128:
                 return error(
                     'DEVICE_ID_REQUIRED',
@@ -129,7 +129,7 @@ class DriverAppAuthAPI(http.Controller):
         if proof_error:
             return proof_error
 
-        if driver.company_id and driver.company_id.driver_app_single_device:
+        if driver._single_device_policy_enabled():
             allowed, _newly_bound = driver.sudo().check_or_bind_app_device(
                 device_id, device_name=device_name
             )
@@ -171,8 +171,8 @@ class DriverAppAuthAPI(http.Controller):
                 'company_id': driver.company_id.id if driver.company_id else False,
                 'company_name': driver.company_id.name if driver.company_id else False,
                 'biometric_allowed': bool(driver.biometric_allowed),
-                'single_device_enabled': bool(driver.company_id and driver.company_id.driver_app_single_device),
-                'device_authorized': bool(not (driver.company_id and driver.company_id.driver_app_single_device) or driver.app_device_id == device_id),
+                'single_device_enabled': bool(driver._single_device_policy_enabled()),
+                'device_authorized': bool(not (driver._single_device_policy_enabled()) or driver.app_device_id == device_id),
             },
         })
 
@@ -327,7 +327,7 @@ class DriverAppAuthAPI(http.Controller):
         device_name = str(data.get('device_name') or '').strip()[:128]
         if not device_id or len(device_id) > 128:
             return error('DEVICE_ID_REQUIRED', 'معرف الجهاز غير صالح.', status=400)
-        if driver.company_id and driver.company_id.driver_app_single_device:
+        if driver._single_device_policy_enabled():
             if not driver.app_device_id or driver.app_device_id != device_id:
                 return error(
                     'DEVICE_NOT_AUTHORIZED',
@@ -413,7 +413,7 @@ class DriverAppAuthAPI(http.Controller):
         if build_error:
             return build_error
 
-        if driver.company_id and driver.company_id.driver_app_single_device:
+        if driver._single_device_policy_enabled():
             if not driver.app_device_id:
                 return error(
                     'DEVICE_REBIND_REQUIRED',

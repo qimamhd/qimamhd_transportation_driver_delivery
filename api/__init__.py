@@ -10,3 +10,4 @@ from . import dashboard_api
 
 from . import device_approval_api
 from . import device_pairing_api
+from . import account_deletion_api

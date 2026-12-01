@@ -133,6 +133,9 @@ def require_signed_device_request(driver, bearer='', candidate_device_id=None):
     company = driver.company_id
     if not company or not company.driver_app_device_proof_required:
         return None
+    # Store reviewer account: no device approval (the reviewer cannot wait).
+    if driver.sudo().app_store_review_account:
+        return None
     if Ed25519PublicKey is None:
         return error('DEVICE_PROOF_UNAVAILABLE', 'التحقق الأمني غير متاح.', status=503)
     headers = request.httprequest.headers
@@ -258,8 +261,7 @@ def authenticate_driver():
     # Device binding is a backend guard and is intentionally independent from
     # GPS/delivery logic. Once enabled, legacy/unbound sessions are invalidated
     # and the driver must perform one password login from the approved device.
-    company = driver.company_id.sudo() if driver.company_id else False
-    if company and company.driver_app_single_device:
+    if driver.sudo()._single_device_policy_enabled():
         bound_device_id = (driver.app_device_id or '').strip()
         session_device_id = (session.device_id or '').strip()
         if not bound_device_id:

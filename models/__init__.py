@@ -15,3 +15,5 @@ from . import trip_sheet_attachment_wizard
 from . import device_approval
 
 from . import device_proof_nonce
+
+from . import account_deletion_request

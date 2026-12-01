@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<odoo>
+ <record id="view_driver_account_deletion_tree" model="ir.ui.view">
+  <field name="name">trnsp.driver.account.deletion.request.tree</field>
+  <field name="model">trnsp.driver.account.deletion.request</field>
+  <field name="arch" type="xml">
+   <tree create="false" decoration-info="state=='new'" decoration-muted="state!='new'">
+    <field name="name"/><field name="create_date" string="تاريخ الطلب"/>
+    <field name="driver_id"/><field name="identification_id"/>
+    <field name="source"/><field name="company_id" groups="base.group_multi_company"/>
+    <field name="state"/>
+   </tree>
+  </field>
+ </record>
+
+ <record id="view_driver_account_deletion_form" model="ir.ui.view">
+  <field name="name">trnsp.driver.account.deletion.request.form</field>
+  <field name="model">trnsp.driver.account.deletion.request</field>
+  <field name="arch" type="xml">
+   <form create="false" delete="false">
+    <header>
+     <button name="action_approve" string="موافقة وإيقاف الحساب" type="object" class="oe_highlight"
+             groups="qimamhd_transportation_driver_delivery.group_driver_request_manager"
+             confirm="سيتم إيقاف دخول السائق للتطبيق وحذف كلمة المرور وبيانات الدخول. سجلات التوصيلات تبقى. متابعة؟"
+             attrs="{'invisible':['|',('state','!=','new'),('driver_id','=',False)]}"/>
+     <button name="action_reject" string="رفض" type="object"
+             groups="qimamhd_transportation_driver_delivery.group_driver_request_manager"
+             attrs="{'invisible':[('state','!=','new')]}"/>
+     <field name="state" widget="statusbar" statusbar_visible="new,done,rejected"/>
+    </header>
+    <sheet>
+     <div class="alert alert-warning" role="alert" attrs="{'invisible':['|',('driver_id','!=',False),('state','!=','new')]}">
+      رقم الهوية المدخل من صفحة الويب لا يطابق سائقًا واحدًا. تحقق يدويًا قبل أي إجراء.
+     </div>
+     <h1><field name="name"/></h1>
+     <group>
+      <group>
+       <field name="driver_id"/><field name="identification_id"/>
+       <field name="contact"/><field name="company_id" groups="base.group_multi_company"/>
+      </group>
+      <group>
+       <field name="source"/><field name="create_date" string="تاريخ الطلب"/>
+       <field name="processed_by"/><field name="processed_at"/>
+       <field name="client_ip" groups="base.group_no_one"/>
+      </group>
+     </group>
+     <group>
+      <field name="reason"/>
+      <field name="manager_note" attrs="{'readonly':[('state','!=','new')]}"/>
+     </group>
+    </sheet>
+    <div class="oe_chatter">
+     <field name="message_follower_ids" widget="mail_followers"/>
+     <field name="message_ids" widget="mail_thread"/>
+    </div>
+   </form>
+  </field>
+ </record>
+
+ <record id="action_driver_account_deletion_requests" model="ir.actions.act_window">
+  <field name="name">طلبات حذف حساب التطبيق</field>
+  <field name="res_model">trnsp.driver.account.deletion.request</field>
+  <field name="view_mode">tree,form</field>
+ </record>
+
+ <menuitem id="menu_driver_account_deletion_requests" name="طلبات حذف حساب التطبيق"
+           parent="qimamhd_transportation_v2_13.transportation_setup_menu"
+           action="action_driver_account_deletion_requests" sequence="77"
+           groups="qimamhd_transportation_driver_delivery.group_driver_request_manager"/>
+</odoo>

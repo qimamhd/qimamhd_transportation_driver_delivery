@@ -87,6 +87,16 @@ class HrEmployeeDriverApp(models.Model):
         groups='qimamhd_transportation_driver_delivery.group_driver_request_manager'
     )
 
+    app_store_review_account = fields.Boolean(
+        string='حساب مراجعة المتجر',
+        default=False,
+        copy=False,
+        track_visibility='onchange',
+        help='لحساب مراجع Google Play / App Store فقط: يُعفى من تقييد الجهاز الواحد '
+             'ومن اعتماد الجهاز والتوقيع الرقمي، لأن المراجع لا ينتظر موافقة. '
+             'لا تفعّله لسائق حقيقي، واستخدمه مع فرع ووجهة تجريبية.',
+    )
+
     biometric_allowed = fields.Boolean(
         string='السماح بفتح التطبيق بالبصمة/Face ID',
         default=True,
@@ -235,6 +245,7 @@ class HrEmployeeDriverApp(models.Model):
                 'new_app_pin',
                 'new_app_password',
                 'app_access_enabled',
+                'app_store_review_account',
                 'biometric_allowed',
                 'app_monthly_close_enabled',
             )
@@ -317,6 +328,8 @@ class HrEmployeeDriverApp(models.Model):
 
     def _single_device_policy_enabled(self):
         self.ensure_one()
+        if self.app_store_review_account:
+            return False
         return bool(self.company_id and self.company_id.driver_app_single_device)
 
     def check_or_bind_app_device(self, device_id, device_name=False):
