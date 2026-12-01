@@ -15,7 +15,7 @@ limit_req_status 429;
 ## 2) داخل `server { ... }` الخاص بموقع Odoo (قبل `location /`)
 ```nginx
 # الدخول وربط الجهاز: 10 طلبات بالدقيقة لكل IP، مع سماح بدفعة 5
-location ~ ^/api/driver/v1/(auth/login|login|device/) {
+location ~ ^/api/driver/v1/(login|biometric/login|change-password|device-pairing/|device-approval/) {
     limit_req zone=driver_login burst=5 nodelay;
     proxy_pass http://odoo;            # نفس upstream المستخدم في location /
     include /etc/nginx/proxy_params;   # أو نفس proxy_set_header الموجودة
@@ -30,7 +30,7 @@ location /api/driver/v1/ {
 ```
 - غيّر `http://odoo` وسطور الـ proxy لتطابق ما هو موجود في `location /` عندكم.
 - لو Nginx خلف Cloudflare أو موزع حمل، استخدم `real_ip_header` حتى يكون `$binary_remote_addr` هو IP الجوال الحقيقي، وإلا كل السائقين يُحسبون IP واحد.
-- مسار الدخول بالضبط تأكد منه من سجلات Nginx قبل التطبيق.
+- المسارات مأخوذة من الموديول: login و biometric/login و change-password و device-pairing و device-approval.
 
 ## 3) التطبيق والتجربة
 ```bash
